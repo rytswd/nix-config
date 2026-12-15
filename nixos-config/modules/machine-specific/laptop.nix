@@ -8,6 +8,12 @@
 # Because this module is specific to laptop, the import of this module would
 # directly enable the laptop related configuration.
 
+let
+  # Mirrors what logind checks before offering hibernation: no `nohibernate`
+  # on the kernel command line (NixOS adds it on ZFS unless
+  # `boot.zfs.allowHibernation`) and some swap to write the image to.
+  canHibernate = !(lib.elem "nohibernate" config.boot.kernelParams) && config.swapDevices != [ ];
+in
 {
   # Ref: https://discourse.nixos.org/t/battery-life-still-isnt-great/41188/3
   # TODO: I need to review this more closely, it's working OK but could be better.
@@ -91,7 +97,29 @@
     };
     thermald.enable = true;
     power-profiles-daemon.enable = false;
-    upower.enable = true;
+    upower = {
+      enable = true;
+      # NOTE: UPower's default critical action, HybridSleep, needs working
+      # hibernation, and when there is none UPower silently falls back to
+      # PowerOff -- which is what the Flow Z13 did at 2%: ZFS root means
+      # `nohibernate`, and it has no swap. Check the effective action with:
+      #
+      #     busctl call org.freedesktop.UPower /org/freedesktop/UPower \
+      #       org.freedesktop.UPower GetCriticalAction
+      #
+      # Hosts that can't hibernate suspend instead. UPower calls that "risky"
+      # because a suspended machine keeps draining and dies at 0% -- ZFS
+      # survives the power loss, unsaved work does not -- hence acting
+      # earlier below. Hosts that can hibernate (Zephyrus G14, /swapfile) keep
+      # HybridSleep, which writes the image to disk as well.
+      criticalPowerAction = if canHibernate then "HybridSleep" else "Suspend";
+      allowRiskyCriticalPowerAction = !canHibernate;
+      # Act at 5% instead of the default 2%, leaving a suspended machine about
+      # 2.5x the reserve (~2.9 Wh vs ~1.2 Wh on the Z13's 58 Wh battery) to get
+      # plugged in. UPower ignores the thresholds unless low > critical > action.
+      percentageCritical = 8;
+      percentageAction = 5;
+    };
     auto-cpufreq = {
       enable = true;
       settings = {

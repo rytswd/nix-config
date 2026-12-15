@@ -36,6 +36,7 @@ in
     "${self}/user-config/modules/notification"
     "${self}/user-config/modules/process"
     "${self}/user-config/modules/terminal"
+    "${self}/user-config/modules/terminal/rex.nix"
     "${self}/user-config/modules/vcs"
     "${self}/user-config/modules/browser"
     "${self}/user-config/modules/editor"

@@ -30,6 +30,8 @@ in
     "${self}/user-config/modules/window-manager/yabai"
 
     "${self}/user-config/modules/terminal"
+    # CLI only on macOS -- the Rex app runs the server there.
+    "${self}/user-config/modules/terminal/rex.nix"
     "${self}/user-config/modules/clipboard/macos.nix"
     "${self}/user-config/modules/vcs"
     "${self}/user-config/modules/editor"

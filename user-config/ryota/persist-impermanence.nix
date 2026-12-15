@@ -83,6 +83,10 @@
       ".local/state/noctalia"
       ".local/share/noctalia"
 
+      # Rex: saved sessions (restored when the server starts), `rex hosts`,
+      # and the host ID clients know this machine by.
+      ".local/state/rex"
+
       ".local/share/atuin"
       ".local/share/docker"
       ".local/share/zoxide"

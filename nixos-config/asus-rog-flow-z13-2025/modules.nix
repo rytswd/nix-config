@@ -69,6 +69,7 @@
     # Create users.
     "${self}/user-config/admin/create.nix"
     "${self}/user-config/ryota/create.nix"
+    "${self}/user-config/ryota/remote-access.nix"
 
     inputs.nix-config-private.nixosModules.users
 

@@ -67,8 +67,8 @@ in
       ###----------------------------------------
       ##   For macOS
       #------------------------------------------
-      # Bare Emacs 30 (Cocoa/NS) for macOS. Base is upstream-stable `emacs30`
-      # from nixpkgs -- the 30.x release, NOT master. On top of it we layer
+      # Bare Emacs 31 (Cocoa/NS) for macOS. Base is upstream-stable `emacs31`
+      # from nixpkgs -- the 31.x release, NOT master. On top of it we layer
       # the curated emacs-plus patch set: this is the deliberate "in-between"
       # of the now-unmaintained Mac port and a full emacs-plus build -- plain
       # upstream plus only the patches I actually want, all owned here.
@@ -80,15 +80,15 @@ in
       # reproducibility -- bump `emacsPlusPatchRev` to pull newer revisions.
       # If a hash ever mismatches after a bump, replace it with the `got:`
       # value Nix prints.
-      emacsPlusPatchRev = "714f6b0c443012281ad055947e2c96ae3761e0e1";
+      emacsPlusPatchRev = "a71a8c148c3b64f68d2b48f9dff64586fc1c97ec";
       emacsPlusPatch =
         path: hash:
         pkgs.fetchpatch {
           url = "https://raw.githubusercontent.com/d12frosted/homebrew-emacs-plus/${emacsPlusPatchRev}/patches/${path}";
           sha256 = hash;
         };
-      emacs-30-macos =
-        (pkgs.emacs30.override {
+      emacs-31-macos =
+        (pkgs.emacs31.override {
           withNativeCompilation = true;
           withNS = true;
           withSQLite3 = true;
@@ -106,27 +106,31 @@ in
             # so it's left off to keep the base build reliable. To re-enable,
             # append `configureFlags = (oldAttrs.configureFlags or []) ++
             # [ "--with-xwidgets" ];` and verify it builds.
+            # NOTE: Patches that upstream has absorbed are dropped, not kept:
+            # re-applying one fails patchPhase with "Reversed (or previously
+            # applied) patch detected" and aborts the build. So far that is
+            # emacs-28/no-frame-refocus-cocoa (in 30.2) and
+            # emacs-28/fix-window-role -- 31.1's EmacsWindow already reports
+            # NSAccessibilityWindowRole, which is what yabai needed, and
+            # emacs-plus dropped it from its own 31 formula too.
+            #
+            # emacs-plus 31 also carries fix-ns-scroll-crash (bug#81585) and
+            # fix-ns-x-colors; both apply cleanly to 31.1 if ever wanted.
             patches = (oldAttrs.patches or [ ]) ++ [
-              # NOTE: emacs-28/no-frame-refocus-cocoa.patch removed -- the change
-              # is already present in the nixpkgs emacs30 (30.2) source, so
-              # re-applying it fails patchPhase with "Reversed (or previously
-              # applied) patch detected" and aborts the build.
-              # Fix OS window role so yabai can pick up Emacs (29 reuses 28's)
-              (emacsPlusPatch "emacs-28/fix-window-role.patch"
-                "+z/KfsBm1lvZTZNiMbxzXQGRTjkCFO4QPlEK35upjsE=")
               # Rounded, undecorated frame (also needs default-frame-alist tweak)
-              (emacsPlusPatch "emacs-30/round-undecorated-frame.patch"
-                "fesZ0H3LO6T2AiRV8ASozKxZBpvVzwLEcLDy6rctR6c=")
-              # Track OS-level light/dark mode -- emacs-30 variant (the emacs-28
-              # one calls the removed `safe_call2`, breaking nsterm.m on 30.2).
-              (emacsPlusPatch "emacs-30/system-appearance.patch"
-                "3QLq91AQ6E921/W9nfDjdOUWR8YVsqBAT/W9c1woqAw=")
+              (emacsPlusPatch "emacs-31/round-undecorated-frame.patch"
+                "KCMEvJzN1OkwFYoMLpZghvdeoO1Ckcxk3Mo19YAf850=")
+              # Track OS-level light/dark mode. Applies to 31.1 with offsets
+              # and fuzz (the patch is cut against the emacs-31 branch); the
+              # hunks were checked to land in EmacsApp as intended.
+              (emacsPlusPatch "emacs-31/system-appearance.patch"
+                "4+2U+4+2tpuaThNJfZOjy1JPnneGcsoge9r+WpgNDko=")
             ];
           });
     in
     if pkgs.stdenv.isDarwin then
-      # Bare Emacs 30 (Cocoa) -- Elisp managed at runtime via Elpaca.
-      [ emacs-30-macos ]
+      # Bare Emacs 31 (Cocoa) -- Elisp managed at runtime via Elpaca.
+      [ emacs-31-macos ]
     else
       [
         emacs-unstable-nixos

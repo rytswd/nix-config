@@ -92,6 +92,17 @@
       flake = false;
     };
 
+    # Rex ships a prebuilt (unfree) binary with no binary cache, so its
+    # nixpkgs is only used to patchelf the release -- following unstable
+    # keeps a second nixpkgs out of the lock. The channel URL always serves
+    # the newest snapshot, but flake.lock records the exact release; move to
+    # the latest with `nix flake update rex`.
+    # See ./user-config/modules/terminal/rex.nix.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     # With own binary cache (and thus no nixpkgs following)
     ghostty.url = "github:ghostty-org/ghostty";
     llm-agents.url = "github:numtide/llm-agents.nix";
@@ -135,7 +146,21 @@
     };
 
     # Window Manager
+    # niri-flake provides the NixOS module only. Its `niri-unstable` package
+    # is frozen at 2026-08-02: the daily lock bump (sodiboo/niri-flake#1848)
+    # can't merge until the libdisplay-info build fix (#1853) lands, so
+    # `nix flake update niri` alone never moves niri forward.
     niri.url = "github:sodiboo/niri-flake";
+    # The niri package itself comes from niri's own in-repo flake (main), so
+    # updates don't depend on niri-flake's lock bumps. There's no binary cache
+    # for these builds, so niri compiles locally after each update, which is
+    # why its nixpkgs follows unstable instead of pulling a second copy. Go
+    # back to niri-flake's `niri-unstable` once its auto-update merges again.
+    # See ./nixos-config/modules/window-manager/niri.nix.
+    niri-upstream = {
+      url = "github:niri-wm/niri";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
     # NOTE: No `hyprland` / `hyprland-plugins` inputs. Hyprland here comes
     # from nixpkgs (`programs.hyprland.enable` plus home-manager's
     # `wayland.windowManager.hyprland`), so the upstream flakes were never

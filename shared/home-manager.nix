@@ -35,6 +35,14 @@
     # embedded and standalone switches see the same package set.
     extraSpecialArgs = {
       inherit self inputs;
+      # NOTE: Without this, HM modules get the *system* lib (stable on the
+      # NixOS hosts) next to the unstable `pkgs` below, and any module that
+      # loads a file from `pkgs.path` with that lib breaks once the two
+      # drift -- e.g. HM's modular services imports unstable's
+      # lib/services/lib.nix, which needs `lib.importService` (absent in
+      # 26.05). Hand HM the unstable lib, extended with `lib.hm` the same way
+      # HM does it, so embedded and standalone evaluate against one lib.
+      lib = import "${inputs.home-manager}/modules/lib/stdlib-extended.nix" nixpkgs-unstable.lib;
       pkgs = import nixpkgs-unstable {
         # Target platform comes from the system pkgs -- no separate
         # `system` plumbing through specialArgs needed.

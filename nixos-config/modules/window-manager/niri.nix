@@ -5,7 +5,10 @@
 }:
 
 let
-  niri-unstable = inputs.niri.packages.${pkgs.stdenv.hostPlatform.system}.niri-unstable;
+  # niri main from upstream's own flake rather than niri-flake's
+  # `niri-unstable`, which is frozen at 2026-08-02 -- see the `niri-upstream`
+  # input in flake.nix for why and when to switch back.
+  niri-unstable = inputs.niri-upstream.packages.${pkgs.stdenv.hostPlatform.system}.niri;
 in
 {
   environment.systemPackages = [

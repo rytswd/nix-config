@@ -39,6 +39,13 @@
       ];
     }
 
+    # Impermanence mounts persisted directories inside these two datasets, so
+    # they have to be up before it runs. It asserts this since January 2026.
+    {
+      fileSystems."/home".neededForBoot = true;
+      fileSystems."/home/ryota/.cache".neededForBoot = true;
+    }
+
     ###----------------------------------------
     ##  Third party solutions
     #------------------------------------------

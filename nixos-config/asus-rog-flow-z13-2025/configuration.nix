@@ -121,6 +121,34 @@
      KEYBOARD_KEY_70072=rightctrl
   '';
 
+  # Closing the cover while already suspended must not wake the machine.
+  #
+  # In s2idle, the EC raises IRQ 1 (the i8042 PS/2 keyboard port) together
+  # with its SCI on lid and other EC events, and the kernel arms the i8042
+  # keyboard port as a wake source by default on s2idle machines. That IRQ
+  # alone wakes the machine before the lid event is even looked at. With it
+  # disarmed, the EC event is handled in place: the ACPI lid driver only
+  # signals wakeup when the lid *opens*, so a close goes straight back to
+  # sleep. The same IRQ was behind the unprompted overnight wakes with the
+  # cover closed, from other EC events.
+  #
+  # Nothing useful is lost: the port is the EC's emulated keyboard, which
+  # carries no key input here (the folio keyboard is USB). Lid open (EC ->
+  # ACPI lid), the power key (GPIO 0) and folio keys (USB) still wake.
+  #
+  # NOTE: Disabling USB wake for the folio keyboard (0b05:1a30), the usual
+  # advice for this symptom, does not help -- the folio sends nothing on close.
+  #
+  # Check what woke the machine with:
+  #
+  #     echo 1 | sudo tee /sys/power/pm_debug_messages
+  #     # suspend and resume, then
+  #     sudo dmesg | grep -E 'Triggering wakeup|ACPI: PM:'
+  #
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="serio", ATTR{description}=="i8042 KBD port", ATTR{power/wakeup}="disabled"
+  '';
+
   ###----------------------------------------
   ##   Other
   #------------------------------------------

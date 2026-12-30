@@ -10,6 +10,26 @@
 # Other configurations for this machine can be found in other files.
 { config, lib, pkgs, modulesPath, ... }:
 
+let
+  # Wi-Fi and Bluetooth firmware for the mt7925, held at build 20260605. See
+  # `hardware.firmware` below for why.
+  mt7925-firmware =
+    let
+      blob = name: hash: pkgs.fetchurl {
+        url = "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/20260622/mediatek/mt7925/${name}";
+        inherit hash;
+      };
+      wifiRam = blob "WIFI_RAM_CODE_MT7925_1_1.bin" "sha256-fk7SfR6f4hze/aNaItoyE3skc/raNQYX+2A0ia8ZNGo=";
+      wifiPatch = blob "WIFI_MT7925_PATCH_MCU_1_1_hdr.bin" "sha256-CJ3QJSp+uV/u1VlQrQ/Z5vdRoHtM8iJz3nIrc/pQ1J4=";
+      bluetooth = blob "BT_RAM_CODE_MT7925_1_1_hdr.bin" "sha256-1kI1ZLxP+6pcUlKESUL3emFj87H/IstR2a34KZFve1M=";
+    in
+    pkgs.runCommand "mt7925-firmware-20260605" { } ''
+      dir=$out/lib/firmware/mediatek/mt7925
+      install -Dm444 ${wifiRam} $dir/WIFI_RAM_CODE_MT7925_1_1.bin
+      install -Dm444 ${wifiPatch} $dir/WIFI_MT7925_PATCH_MCU_1_1_hdr.bin
+      install -Dm444 ${bluetooth} $dir/BT_RAM_CODE_MT7925_1_1_hdr.bin
+    '';
+in
 {
   imports = [(modulesPath + "/installer/scan/not-detected.nix")];
 
@@ -17,7 +37,6 @@
     initrd = {
       availableKernelModules = [ "nvme" "xhci_pci" "thunderbolt" "usbhid" "usb_storage" "sd_mod" "sdhci_pci" ];
       kernelModules = [];
-      systemd.enable = true;
       luks.devices."crypted".crypttabExtraOpts = [ "fido2-device=auto" ];
     };
     kernelModules = [ "kvm-amd" ];
@@ -27,8 +46,22 @@
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 
-  # Be careful updating this.
-  # NOTE: Sticking to this version which is compatible with ZFS.
-  boot.kernelPackages = pkgs.linuxKernel.packages.linux_6_18;
+  # Be careful updating this: root is on ZFS, so the kernel has to be one that
+  # the ZFS release supports.
+  #
+  # Why 7.3: it's a long-term line, and since 7.1 the mt7925 Wi-Fi driver can
+  # follow an AP's channel switch, where 6.18 drops the link.
+  # Why not 7.4: no ZFS release supports it yet, and it has no extra fixes for
+  # this card.
+  boot.kernelPackages = pkgs.linuxKernel.packages.linux_7_3;
   boot.zfs.package = pkgs.zfs_2_4;
+
+  # Why pin the firmware: later builds carry a table that makes the 7.3 driver
+  # manage the regulatory domain itself, and it can then zero the transmit power
+  # when the country is set by the user, as network.nix does. Build 20261126
+  # also adds latency spikes on 6.18 and 7.3. Without the pin, any nixpkgs
+  # update would bring those in. Drop it once both are fixed upstream:
+  #   https://lore.kernel.org/linux-wireless/CAN=pWWT-XZaXEHeFx0dRVyKx1DOq+OGiQrxCxL=LgHXoQ2MLOw@mail.gmail.com/
+  #   https://lore.kernel.org/linux-wireless/20261228023923.88006-1-lucid_duck@justthetip.ca/
+  hardware.firmware = lib.mkBefore [ mt7925-firmware ];
 }

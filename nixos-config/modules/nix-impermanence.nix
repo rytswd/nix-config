@@ -84,7 +84,6 @@ in
     # Roll `/` back to a pristine @blank in the initrd. Gated -- see the
     # `enableEphemeralRoot` checklist at the top of this file.
     (lib.mkIf enableEphemeralRoot {
-      boot.initrd.systemd.enable = true;
       boot.initrd.systemd.services.rollback = {
         description = "Rollback zroot/store/root to a pristine @blank snapshot";
         wantedBy = [ "initrd.target" ];
